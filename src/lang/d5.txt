@@ -191,4 +191,11 @@ Project openen mislukt: || Opening the project failed: || L'ouverture du projet 
 . Je kan het projectbestand ook naar het invoerpaneel slepen. || . You can also drag the project file onto the input panel. || . Vous pouvez aussi glisser le fichier de projet sur le panneau des données.
 # versie 1.16.0
 Belastingen per constructie-element – spantfiguur || Loads per structural member – frame diagram || Charges par élément de structure – schéma du portique
-Belastingen per constructie-element – tabellen || Loads per structural member – tables || Charges par élément de structure – tableaux
+# versie 1.17.0
+Belastingen per constructie-element – lijnlasten || Loads per structural member – line loads || Charges par élément de structure – charges linéiques
+Belastingen per constructie-element – steunpuntsreacties || Loads per structural member – support reactions || Charges par élément de structure – réactions d'appui
+Belastingen per constructie-element – gordingen, gevelregels en windverbanden || Loads per structural member – purlins, rails and wind bracing || Charges par élément de structure – pannes, lisses et contreventements
+spantfiguur || frame diagram || schéma du portique
+lijnlasten || line loads || charges linéiques
+steunpuntsreacties || support reactions || réactions d'appui
+gordingen, gevelregels en windverbanden || purlins, rails and wind bracing || pannes, lisses et contreventements
