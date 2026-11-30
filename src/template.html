@@ -226,6 +226,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,.s
   .formula{white-space:pre-wrap;font-size:8px;padding:2mm}
   .rcase{border:none;padding:0;margin:0 0 4mm;break-inside:auto}
   .rcase + .rcase{break-before:page}
+  .rcase.figonly{break-inside:avoid} .rcase.figonly + .rcase.figonly{break-before:auto}
   .rgrid{grid-template-columns:minmax(0,1fr) !important;gap:3mm}
   .rgrid svg{max-height:175mm;width:100% !important}
   .rwalls{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:2mm}

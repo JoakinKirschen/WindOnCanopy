@@ -189,3 +189,6 @@ mislukt ( || failed ( || a échoué (
 De laatst gebruikte map is niet meer bereikbaar; klik nogmaals op Project openen. || The last used folder is no longer available; click Open project again. || Le dernier dossier utilisé n'est plus accessible ; cliquez à nouveau sur Ouvrir le projet.
 Project openen mislukt: || Opening the project failed: || L'ouverture du projet a échoué :
 . Je kan het projectbestand ook naar het invoerpaneel slepen. || . You can also drag the project file onto the input panel. || . Vous pouvez aussi glisser le fichier de projet sur le panneau des données.
+# versie 1.16.0
+Belastingen per constructie-element – spantfiguur || Loads per structural member – frame diagram || Charges par élément de structure – schéma du portique
+Belastingen per constructie-element – tabellen || Loads per structural member – tables || Charges par élément de structure – tableaux
