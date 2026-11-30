@@ -199,3 +199,5 @@ spantfiguur || frame diagram || schéma du portique
 lijnlasten || line loads || charges linéiques
 steunpuntsreacties || support reactions || réactions d'appui
 gordingen, gevelregels en windverbanden || purlins, rails and wind bracing || pannes, lisses et contreventements
+# versie 1.18.0
+3D-model || 3D model || Modèle 3D

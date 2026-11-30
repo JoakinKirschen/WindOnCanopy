@@ -1191,7 +1191,8 @@
   }
 
   /* ---------- rapportdialoog ---------- */
-  var RSECT = [['sec-qp', 'Stuwdruk'], ['sec-model', 'Model en gekozen theorie'], ['sec-summary', 'Samenvatting maatgevende waarden'], ['snap3d', '3D-afbeelding (huidig beeld)'], ['zones', 'Rapport per zone (dak- en gevelaanzichten)'], ['sec-elem-fig', 'Belastingen per constructie-element – spantfiguur'], ['sec-elem-line', 'Belastingen per constructie-element – lijnlasten'], ['sec-elem-reac', 'Belastingen per constructie-element – steunpuntsreacties'], ['sec-elem-memb', 'Belastingen per constructie-element – gordingen, gevelregels en windverbanden'], ['views', 'Gekozen aanzichten belastingen per element'], ['sec-geo', 'Geometrie'], ['sec-cpe', 'Coëfficiënten en zones'], ['sec-cpi', 'Inwendige druk'], ['sec-res', 'Resultaten per zone (tabel, huidige filter)'], ['sec-tot', 'Totale krachten'], ['sec-open', 'Open delen (7.3 / 7.4)'], ['sec-temp', 'Tijdelijke situatie'], ['sec-ver', 'Verificatie'], ['inputs', 'Invoergegevens (uitgangspunten)'], ['sec-ref', 'Normartikelen']];
+  // volgorde = volgorde in het rapport (aannames volgen direct op de invoergegevens)
+  var RSECT = [['inputs', 'Invoergegevens (uitgangspunten)'], ['sec-geo', 'Geometrie'], ['snap3d', '3D-afbeelding (huidig beeld)'], ['sec-model', 'Model en gekozen theorie'], ['sec-temp', 'Tijdelijke situatie'], ['sec-qp', 'Stuwdruk'], ['sec-cpe', 'Coëfficiënten en zones'], ['sec-cpi', 'Inwendige druk'], ['sec-res', 'Resultaten per zone (tabel, huidige filter)'], ['sec-tot', 'Totale krachten'], ['sec-open', 'Open delen (7.3 / 7.4)'], ['zones', 'Rapport per zone (dak- en gevelaanzichten)'], ['sec-elem-fig', 'Belastingen per constructie-element – spantfiguur'], ['sec-elem-line', 'Belastingen per constructie-element – lijnlasten'], ['sec-elem-reac', 'Belastingen per constructie-element – steunpuntsreacties'], ['sec-elem-memb', 'Belastingen per constructie-element – gordingen, gevelregels en windverbanden'], ['views', 'Gekozen aanzichten belastingen per element'], ['sec-summary', 'Samenvatting maatgevende waarden'], ['sec-ver', 'Verificatie'], ['sec-ref', 'Normartikelen']];
   var RDEF = { views: true, 'sec-model': true, 'sec-summary': true, snap3d: true, zones: true, 'sec-elem-fig': true, 'sec-elem-line': true, 'sec-elem-reac': true, 'sec-elem-memb': true, inputs: true };
   function buildDialog() {
     var h = '<form method="dialog" id="rForm"><h2 style="margin-top:0">Rapport samenstellen</h2><div class="dlgcols"><fieldset><legend>Onderdelen</legend>' + RSECT.map(function (q) { return '<label><input type="checkbox" name="part" value="' + q[0] + '"' + (RDEF[q[0]] ? ' checked' : '') + '> ' + q[1] + '</label>'; }).join('') + '</fieldset>';
@@ -1228,28 +1229,38 @@
     var assSel = [].map.call(f.querySelectorAll('input[name=ass]:checked'), function (c) { return +c.value; }), own = notesLines();
     if (!parts.length && !assSel.length && !own.length) { $('rHint').textContent = 'Kies minstens één onderdeel.'; return null; }
     var o = OUT, head = '<section class="card"><h1 style="font-size:20px">Windbelasting tijdelijke bouwfase – loods met luifel, Gent</h1><p class="small">Windtool versie ' + APP_VERSION + ' · NBN EN 1991-1-4:2005 + ANB:2010 · rapport opgemaakt op ' + new Date().toLocaleString('nl-BE') + ' · terreincategorie ' + o.P.cat + ' · ' + o.vols.map(function (v) { return v.name + ': ' + (v.closed ? 'gesloten' : 'open'); }).join(' · ') + '</p><p class="small">Technisch rekenhulpmiddel – vervangt niet de controle en goedkeuring door een bevoegd stabiliteitsingenieur.</p></section>';
-    var html = head;
+    // volgorde: uitgangspunten (invoer, aannames) – geometrie en model – windsnelheid – gesloten volumes – open delen – zones – elementen – samenvatting – verificatie
+    var html = head, basis = true, brk = false;
+    var add = function (s) { if (brk) { s = s.replace('<section class="card', '<section class="card newpage'); brk = false; } html += s; };
+    var assFlush = function () {
+      if (!basis) return; basis = false;
+      if (!assSel.length && !own.length) { brk = html !== head; return; } // eerste onderdeel na de uitgangspunten op een nieuwe pagina
+      brk = true;
+      var A = assList();
+      html += '<section class="card"><h2>Aannames en te bevestigen gegevens</h2><ul class="asslist">' + assSel.map(function (k) { return '<li><b>' + A[k][0] + '.</b> ' + A[k][1] + '</li>'; }).join('') + own.map(function (t) { return '<li><b>Eigen aanname.</b> <span translate="no">' + esc(t) + '</span></li>'; }).join('') + '</ul></section>';
+    };
     var rDirs = [].map.call(f.querySelectorAll('input[name=dir]:checked'), function (c) { return c.value; }), rCases = [].map.call(f.querySelectorAll('input[name=case]:checked'), function (c) { return +c.value; }), rSigns = [].map.call(f.querySelectorAll('input[name=csign]:checked'), function (c) { return c.value; });
     var EPART = [['sec-elem-fig', 'fig', 'spantfiguur'], ['sec-elem-line', 'line', 'lijnlasten'], ['sec-elem-reac', 'reac', 'steunpuntsreacties'], ['sec-elem-memb', 'memb', 'gordingen, gevelregels en windverbanden']], eOn = EPART.filter(function (q) { return parts.indexOf(q[0]) >= 0; }), eDone = false;
     parts.forEach(function (id) {
+      if (id === 'inputs') { html += '<section class="card"><h2>Invoergegevens (uitgangspunten)</h2>' + inputsTable() + '</section>'; return; }
+      assFlush();
       if (/^sec-elem-/.test(id)) {
         if (eDone) return; eDone = true; // gekozen delen samen in één onderdeel, per combinatie figuur – lijnlasten – reacties
         var eo = { dirs: rDirs, cases: rCases, signs: rSigns, scen: f.scen.value, mode: f.mode.value, frame: f.frame.value };
         EPART.forEach(function (q) { eo[q[1]] = eOn.indexOf(q) >= 0; });
-        html += '<section class="card zonesec"><h2>Belastingen per constructie-element' + (eOn.length === EPART.length ? '' : ' – ' + eOn.map(function (q) { return q[2]; }).join(', ')) + '</h2>' + elemReport(eo) + '</section>';
+        add('<section class="card zonesec"><h2>Belastingen per constructie-element' + (eOn.length === EPART.length ? '' : ' – ' + eOn.map(function (q) { return q[2]; }).join(', ')) + '</h2>' + elemReport(eo) + '</section>');
         return;
       }
-      if (id === 'views') { if (VIEWS.length) html += '<section class="card zonesec"><h2>Gekozen aanzichten belastingen per element</h2>' + viewsReport() + '</section>'; return; }
+      if (id === 'views') { if (VIEWS.length) add('<section class="card zonesec"><h2>Gekozen aanzichten belastingen per element</h2>' + viewsReport() + '</section>'); return; }
       if (id === 'snap3d') {
         var cv = document.querySelector('#viewer canvas'), img = null;
         try { img = cv ? cv.toDataURL('image/png') : null; } catch (e) { img = null; }
-        html += '<section class="card"><h2>3D-model</h2>' + (img ? '<img alt="3D-model van de loods" src="' + img + '" style="width:100%;border:1px solid #d6dde5;border-radius:6px">' : '<p class="small">3D-afbeelding niet beschikbaar.</p>') + '<p class="small">' + $('viewInfo').innerHTML.replace(/<br\s*\/?>/g, ' · ') + '</p></section>';
+        add('<section class="card"><h2>3D-model</h2>' + (img ? '<img alt="3D-model van de loods" src="' + img + '" style="width:100%;border:1px solid #d6dde5;border-radius:6px">' : '<p class="small">3D-afbeelding niet beschikbaar.</p>') + '<p class="small">' + $('viewInfo').innerHTML.replace(/<br\s*\/?>/g, ' · ') + '</p></section>');
         return;
       }
-      if (id === 'inputs') { html += '<section class="card newpage"><h2>Invoergegevens (uitgangspunten)</h2>' + inputsTable() + '</section>'; return; }
       if (id === 'zones') {
         var dirs = [].map.call(f.querySelectorAll('input[name=dir]:checked'), function (c) { return c.value; }), cases = [].map.call(f.querySelectorAll('input[name=case]:checked'), function (c) { return +c.value; });
-        html += '<section class="card zonesec"><h2>Rapport per zone</h2>' + reportHTML({ scen: f.scen.value, meas: f.meas.value, signs: [].map.call(f.querySelectorAll('input[name=csign]:checked'), function (c) { return c.value; }), mode: f.mode.value, dirs: dirs, cases: cases, walls: f.walls.checked }) + '</section>';
+        add('<section class="card zonesec"><h2>Rapport per zone</h2>' + reportHTML({ scen: f.scen.value, meas: f.meas.value, signs: [].map.call(f.querySelectorAll('input[name=csign]:checked'), function (c) { return c.value; }), mode: f.mode.value, dirs: dirs, cases: cases, walls: f.walls.checked }) + '</section>');
         return;
       }
       var sec = document.getElementById(id); if (!sec) return;
@@ -1259,12 +1270,10 @@
       c.querySelectorAll('details').forEach(function (n) { n.setAttribute('open', ''); });
       c.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
       c.removeAttribute('id');
-      html += c.outerHTML;
+      add(c.outerHTML);
     });
-    if (assSel.length || own.length) {
-      var A = assList();
-      html += '<section class="card"><h2>Aannames en te bevestigen gegevens</h2><ul class="asslist">' + assSel.map(function (k) { return '<li><b>' + A[k][0] + '.</b> ' + A[k][1] + '</li>'; }).join('') + own.map(function (t) { return '<li><b>Eigen aanname.</b> <span translate="no">' + esc(t) + '</span></li>'; }).join('') + '</ul></section>';
-    }
+    assFlush();
+    var n = 0; html = html.replace(/<h2>(?:\d+\.\s+)?/g, function () { return '<h2>' + (++n) + '. '; }); // doorlopende nummering in het rapport
     return I18N.L(html);
   }
   function inputsTable() {
