@@ -688,12 +688,12 @@
   }
   function elemReport(r) {
     if (!EL || EL.err) return '<p class="small">Belastingen per element niet beschikbaar</p>';
-    var opt = { fig: r.fig !== false, tab: r.tab !== false }, rc = '<div class="rcase' + (opt.tab ? '' : ' figonly') + '">';
+    var opt = { fig: r.fig !== false, line: r.line !== false, reac: r.reac !== false, memb: r.memb !== false }, rc = '<div class="rcase' + (opt.line || opt.reac ? '' : ' figonly') + '">', perCase = opt.fig || opt.line || opt.reac;
     EV = elOf($('e_cpe').value); var E = EV, O = OUT, P = O.P, fac = O.vb.red * (r.mode === 'd' ? P.gammaQ * P.KFI : 1), un = r.mode === 'd' ? 'ontwerp' : 'karakteristiek';
     var k = Math.min(E.frames.length - 1, Math.max(0, parseInt(r.frame, 10) || 0)), CIDS = ['FGH−/IJ−', 'FGH−/IJ+', 'FGH+/IJ−', 'FGH+/IJ+'];
     var signs = O.canopies.length ? (r.signs.length ? r.signs : ['min']) : [null];
     var h = '<p class="small">Spant ' + E.frames[k].name + ' (y = ' + fmt(E.frames[k].y, 3) + ' m) · ' + SCN[r.scen] + ' · waarden ' + un + ' · ' + CPEB[E.mode] + '.</p>';
-    r.dirs.forEach(function (d) {
+    if (perCase) r.dirs.forEach(function (d) {
       var cc = E.closedCombos(d).filter(Boolean), lr = d === 'L' || d === 'R';
       var cids = !cc.length ? [null] : lr ? r.cases.map(function (i) { return CIDS[i]; }) : ['θ=90°'];
       cids.forEach(function (cid, ci) {
@@ -706,7 +706,7 @@
         });
       });
     });
-    return h + (opt.tab ? '<div class="rcase">' + elemCommon(fac) + '</div>' : '');
+    return h + (opt.reac || opt.memb ? '<div class="rcase">' + elemCommon(fac, opt) + '</div>' : '');
   }
   function renderElem() {
     var box = $('elemInfo');
@@ -721,13 +721,13 @@
     if (SEL.frame !== k) { SEL.frame = k; if (window.View3D && OUT) View3D.update(OUT, SEL); }
   }
   function elemCase(k, sel, fac, un, opt) {
-    opt = opt || { fig: true, tab: true };
+    opt = opt || { fig: true, line: true, reac: true };
     var E = EV || EL, o = OUT, P = o.P, fr = E.frames[k], T = E.frameLoads(k, sel);
     var LO = E.lineOrder.map(function (i) { return E.lines[i]; }), PNs = function (id) { return PN[id] || id; };
     var c = function (v, d) { return '<td class="' + cls(v) + '">' + fmt(v, d === undefined ? 1 : d, true) + '</td>'; };
     var h = '<p class="small">Combinatie: <b>' + DIRN[sel.dir].name + '</b>' + (sel.closed ? ' · dakgeval ' + sel.closed.cid + ' · ' + SCN[sel.closed.scen] : '') + (sel.can ? ' · overkapping ' + (sel.can.sign === 'min' ? 'opwaarts' : 'neerwaarts') + ' (' + sel.can.lay + ')' : '') + ' · waarden ' + un + (o.vb.red < 1 ? ' (incl. r = ' + fmt(o.vb.red, 3) + ')' : '') + '. Teken: q en F + = naar het vlak toe (dak: neerwaarts), V + = druk op de fundering, − = trek/opwaarts; H + = naar rechts.</p>';
     if (opt.fig) h += '<div class="svgbox elemfig">' + elemSVG(T, fr, fac, sel.closed ? sel.closed.cid : null) + '</div>';
-    if (!opt.tab) return h;
+    if (opt.line) {
     // lijnlasten
     h += '<h3>Lijnlasten op spant ' + fr.name + '</h3><div class="tablewrap"><table><tr><th class="l">Deel</th><th class="l">Helling</th><th class="l">Zone(s)</th><th>x van</th><th>x tot</th><th>' + (uniq(T.segs.map(function (g) { return g.clh; })).length === 1 && T.segs.length ? T.segs[0].clh : 'c<sub>pe</sub>') + (T.pts.length ? ' / ψ·c<sub>f</sub>' : '') + '</th><th>c<sub>pi</sub></th><th>w<br>[kN/m²]</th><th>q<sub>⊥</sub> = q<sub>v</sub><br>[kN/m]</th><th>q<sub>h</sub><br>[kN/m]</th><th>Resultante<br>[kN]</th></tr>';
     T.segs.forEach(function (g) { h += '<tr><td class="l">' + PNs('R' + g.span) + '</td><td class="l">' + (g.pitch === 'W' ? 'links' : 'rechts') + '</td><td class="l">' + g.zones + '</td><td>' + fmt(g.x0, 2) + '</td><td>' + fmt(g.x1, 2) + '</td><td>' + (uniq(T.segs.map(function (q) { return q.clh; })).length > 1 ? '<span class="small">' + g.clh + '</span> ' : '') + fmt(g.cpe, 3, true) + '</td><td>' + fmt(g.cpi, 3, true) + '</td>' + c(g.w * fac, 3) + c(g.q * fac, 2) + c(g.qh * fac, 2) + c(g.q * fac * (g.x1 - g.x0), 1) + '</tr>'; });
@@ -739,6 +739,8 @@
       T.cols.forEach(function (cl) { cl.segs.forEach(function (g, i) { h += '<tr><td class="l">' + (i ? '' : PNs(cl.part) + ' (H = ' + fmt(cl.H, 2) + ' m)') + '</td><td class="l">' + (i ? '' : cl.names.join('+')) + '</td><td>' + fmt(g.z0, 2) + '–' + fmt(g.z1, 2) + '</td>' + c(g.q * fac, 2) + (i ? '<td></td><td></td><td></td>' : c(cl.Rt * fac) + c(cl.Rb * fac) + c(cl.M * fac)) + '</tr>'; }); });
       h += '</table></div><p class="small">Kolom scharnierend in voet en op spanthoogte; + = naar rechts.</p>';
     }
+    }
+    if (opt.reac) {
     h += '<h3>Steunpuntsreacties spant ' + fr.name + '</h3><div class="tablewrap"><table><tr><th class="l">Kolomlijn</th><th>x [m]</th><th>V [kN]</th><th>H<sub>voet</sub> uit gevel [kN]</th><th>H<sub>top</sub> uit gevel [kN]</th></tr>';
     LO.forEach(function (l) { h += '<tr><td class="l">' + l.name + '</td><td>' + fmt(l.x, 2) + '</td>' + c(T.V[l.i] * fac) + c(T.Hb[l.i] * fac) + c(T.Ht[l.i] * fac) + '</tr>'; });
     h += '<tr><td class="l" colspan="4"><b>Σ horizontaal op spantniveau</b></td>' + c(T.Htop * fac) + '</tr></table></div>';
@@ -746,14 +748,17 @@
     h += '<h3>Alle spanten – gekozen combinatie</h3><div class="tablewrap"><table><tr><th class="l">Spant</th><th>y [m]</th><th>b<sub>inv</sub> [m]</th>' + LO.map(function (l) { return '<th>V ' + l.name + '</th>'; }).join('') + '<th>Σ H<sub>top</sub></th></tr>';
     E.frames.forEach(function (f, j) { var t = E.frameLoads(j, sel); h += '<tr' + (j === k ? ' class="gov"' : '') + '><td class="l">' + f.name + '</td><td>' + fmt(f.y, 3) + '</td><td>' + fmt(f.dy, 3) + '</td>' + LO.map(function (l) { return c(t.V[l.i] * fac); }).join('') + c(t.Htop * fac) + '</tr>'; });
     h += '</table></div>';
+    }
     var nd = T.segs.filter(function (g) { return g.w > 1e-6 && g.cpe < 0; });
     if (nd.length) h = h.replace('<h3>Lijnlasten op spant', '<p class="banner info small">Netto neerwaarts ondanks negatieve ' + nd[0].clh + ' (zone ' + uniq(nd.map(function (g) { return g.zones; })).join(', ') + '): c<sub>pi</sub> = ' + fmt(nd[0].cpi, 2, true) + ' &lt; c<sub>pe</sub> = ' + fmt(nd[0].cpe, 2, true) + '.</p><h3>Lijnlasten op spant');
     return h;
   }
-  function elemCommon(fac) {
+  function elemCommon(fac, opt) {
+    opt = opt || { reac: true, memb: true };
     var E = EV || EL, o = OUT, P = o.P, h = '';
     var LO = E.lineOrder.map(function (i) { return E.lines[i]; }), PNs = function (id) { return PN[id] || id; };
     var c = function (v, d) { return '<td class="' + cls(v) + '">' + fmt(v, d === undefined ? 1 : d, true) + '</td>'; };
+    if (opt.reac) {
     // omhullende
     h += '<h3>Omhullende reacties per spant (alle richtingen, dakgevallen, actieve c<sub>pi</sub>-scenario’s' + (o.canopies.length ? ', overkapping op/neer en opstellingen' : '') + ')</h3><div class="tablewrap"><table><tr><th class="l" rowspan="2">Spant</th>' + LO.map(function (l) { return '<th colspan="2">' + l.name + ' V [kN]</th>'; }).join('') + '<th colspan="2">Σ H<sub>top</sub> [kN]</th></tr><tr>' + LO.map(function () { return '<th>max</th><th>min</th>'; }).join('') + '<th>max</th><th>min</th></tr>';
     E.env.forEach(function (en, j) { h += '<tr><td class="l">' + E.frames[j].name + '</td>' + LO.map(function (l) { return '<td class="' + cls(en.Vmax[l.i].v) + '" title="' + en.Vmax[l.i].d + '">' + fmt(en.Vmax[l.i].v * fac, 1, true) + '</td><td class="' + cls(en.Vmin[l.i].v) + '" title="' + en.Vmin[l.i].d + '">' + fmt(en.Vmin[l.i].v * fac, 1, true) + '</td>'; }).join('') + '<td title="' + en.Htmax.d + '">' + fmt(en.Htmax.v * fac, 1, true) + '</td><td title="' + en.Htmin.d + '">' + fmt(en.Htmin.v * fac, 1, true) + '</td></tr>'; });
@@ -761,6 +766,8 @@
     h += '<h3>Maatgevend per kolomlijn</h3><div class="tablewrap"><table><tr><th class="l">Kolomlijn</th><th>max druk V [kN]</th><th class="l">spant · combinatie</th><th>max trek V [kN]</th><th class="l">spant · combinatie</th><th>max |H<sub>voet</sub>| [kN]</th><th class="l">spant · combinatie</th></tr>';
     E.lineGov.slice().sort(function (a, b) { return a.line.x - b.line.x; }).forEach(function (g) { h += '<tr><td class="l">' + g.line.name + '</td>' + c(g.max.v * fac) + '<td class="l wrap">' + g.max.f + ' · ' + g.max.d + '</td>' + c(g.min.v * fac) + '<td class="l wrap">' + g.min.f + ' · ' + g.min.d + '</td>' + c(g.hb.v * fac) + '<td class="l wrap">' + g.hb.f + ' · ' + g.hb.d + '</td></tr>'; });
     h += '</table></div>';
+    }
+    if (!opt.memb) return h;
     // gordingen, gevelregels, gevelkolommen
     function secTable(title, rows, span, note, isCol) {
       var r = '<h3>' + title + '</h3><div class="tablewrap"><table><tr><th class="l">Deel</th><th class="l">Zone</th><th>' + span + ' [m]</th><th>h.o.h. [m]</th><th>A [m²]</th><th>coëfficiënt max / min</th><th>w max [kN/m²]</th><th>w min [kN/m²]</th><th>q max [kN/m]</th><th>q min [kN/m]</th><th>M max [kNm]</th><th>M min [kNm]</th><th>R max / min [kN]</th><th class="l">maatgevend (min)</th></tr>';
@@ -1134,7 +1141,8 @@
     function boxes(name, list, num) { if (!Array.isArray(list)) return; f.querySelectorAll('input[name=' + name + ']').forEach(function (c) { c.checked = list.map(String).indexOf(num ? String(+c.value) : c.value) >= 0; }); }
     function sel(el, v) { if (typeof v === 'string' && [].some.call(el.options, function (o) { return o.value === v; })) el.value = v; }
     var ond = Array.isArray(r.onderdelen) ? r.onderdelen.slice() : r.onderdelen;
-    if (ond && ond.indexOf('sec-elem') >= 0) ond.push('sec-elem-fig', 'sec-elem-tab'); // oud onderdeel (≤ 1.15.0): figuur + tabellen
+    if (ond && ond.indexOf('sec-elem') >= 0) ond.push('sec-elem-fig', 'sec-elem-line', 'sec-elem-reac', 'sec-elem-memb'); // oud onderdeel (≤ 1.15.0): figuur + tabellen
+    if (ond && ond.indexOf('sec-elem-tab') >= 0) ond.push('sec-elem-line', 'sec-elem-reac', 'sec-elem-memb'); // 1.16.0: alle tabellen
     boxes('part', ond); boxes('dir', r.richtingen); boxes('case', r.dakgevallen, true); boxes('csign', r.overkapping); boxes('ass', r.aannames, true);
     if (typeof r.gevelaanzichten === 'boolean') f.walls.checked = r.gevelaanzichten;
     if (Array.isArray(r.aanzichten)) { VIEWS = r.aanzichten.filter(viewOk); viewsSave(); renderViews(); }
@@ -1183,8 +1191,8 @@
   }
 
   /* ---------- rapportdialoog ---------- */
-  var RSECT = [['sec-qp', 'Stuwdruk'], ['sec-model', 'Model en gekozen theorie'], ['sec-summary', 'Samenvatting maatgevende waarden'], ['snap3d', '3D-afbeelding (huidig beeld)'], ['zones', 'Rapport per zone (dak- en gevelaanzichten)'], ['sec-elem-fig', 'Belastingen per constructie-element – spantfiguur'], ['sec-elem-tab', 'Belastingen per constructie-element – tabellen'], ['views', 'Gekozen aanzichten belastingen per element'], ['sec-geo', 'Geometrie'], ['sec-cpe', 'Coëfficiënten en zones'], ['sec-cpi', 'Inwendige druk'], ['sec-res', 'Resultaten per zone (tabel, huidige filter)'], ['sec-tot', 'Totale krachten'], ['sec-open', 'Open delen (7.3 / 7.4)'], ['sec-temp', 'Tijdelijke situatie'], ['sec-ver', 'Verificatie'], ['inputs', 'Invoergegevens (uitgangspunten)'], ['sec-ref', 'Normartikelen']];
-  var RDEF = { views: true, 'sec-model': true, 'sec-summary': true, snap3d: true, zones: true, 'sec-elem-fig': true, 'sec-elem-tab': true, inputs: true };
+  var RSECT = [['sec-qp', 'Stuwdruk'], ['sec-model', 'Model en gekozen theorie'], ['sec-summary', 'Samenvatting maatgevende waarden'], ['snap3d', '3D-afbeelding (huidig beeld)'], ['zones', 'Rapport per zone (dak- en gevelaanzichten)'], ['sec-elem-fig', 'Belastingen per constructie-element – spantfiguur'], ['sec-elem-line', 'Belastingen per constructie-element – lijnlasten'], ['sec-elem-reac', 'Belastingen per constructie-element – steunpuntsreacties'], ['sec-elem-memb', 'Belastingen per constructie-element – gordingen, gevelregels en windverbanden'], ['views', 'Gekozen aanzichten belastingen per element'], ['sec-geo', 'Geometrie'], ['sec-cpe', 'Coëfficiënten en zones'], ['sec-cpi', 'Inwendige druk'], ['sec-res', 'Resultaten per zone (tabel, huidige filter)'], ['sec-tot', 'Totale krachten'], ['sec-open', 'Open delen (7.3 / 7.4)'], ['sec-temp', 'Tijdelijke situatie'], ['sec-ver', 'Verificatie'], ['inputs', 'Invoergegevens (uitgangspunten)'], ['sec-ref', 'Normartikelen']];
+  var RDEF = { views: true, 'sec-model': true, 'sec-summary': true, snap3d: true, zones: true, 'sec-elem-fig': true, 'sec-elem-line': true, 'sec-elem-reac': true, 'sec-elem-memb': true, inputs: true };
   function buildDialog() {
     var h = '<form method="dialog" id="rForm"><h2 style="margin-top:0">Rapport samenstellen</h2><div class="dlgcols"><fieldset><legend>Onderdelen</legend>' + RSECT.map(function (q) { return '<label><input type="checkbox" name="part" value="' + q[0] + '"' + (RDEF[q[0]] ? ' checked' : '') + '> ' + q[1] + '</label>'; }).join('') + '</fieldset>';
     h += '<fieldset><legend>Rapport per zone en per element</legend><div class="small">Windrichtingen</div>' + WE.DIRS.map(function (d) { return '<label><input type="checkbox" name="dir" value="' + d.id + '" checked> ' + d.short + '</label>'; }).join('');
@@ -1222,11 +1230,13 @@
     var o = OUT, head = '<section class="card"><h1 style="font-size:20px">Windbelasting tijdelijke bouwfase – loods met luifel, Gent</h1><p class="small">Windtool versie ' + APP_VERSION + ' · NBN EN 1991-1-4:2005 + ANB:2010 · rapport opgemaakt op ' + new Date().toLocaleString('nl-BE') + ' · terreincategorie ' + o.P.cat + ' · ' + o.vols.map(function (v) { return v.name + ': ' + (v.closed ? 'gesloten' : 'open'); }).join(' · ') + '</p><p class="small">Technisch rekenhulpmiddel – vervangt niet de controle en goedkeuring door een bevoegd stabiliteitsingenieur.</p></section>';
     var html = head;
     var rDirs = [].map.call(f.querySelectorAll('input[name=dir]:checked'), function (c) { return c.value; }), rCases = [].map.call(f.querySelectorAll('input[name=case]:checked'), function (c) { return +c.value; }), rSigns = [].map.call(f.querySelectorAll('input[name=csign]:checked'), function (c) { return c.value; });
-    var eFig = parts.indexOf('sec-elem-fig') >= 0, eTab = parts.indexOf('sec-elem-tab') >= 0, eDone = false;
+    var EPART = [['sec-elem-fig', 'fig', 'spantfiguur'], ['sec-elem-line', 'line', 'lijnlasten'], ['sec-elem-reac', 'reac', 'steunpuntsreacties'], ['sec-elem-memb', 'memb', 'gordingen, gevelregels en windverbanden']], eOn = EPART.filter(function (q) { return parts.indexOf(q[0]) >= 0; }), eDone = false;
     parts.forEach(function (id) {
-      if (id === 'sec-elem-fig' || id === 'sec-elem-tab') {
-        if (eDone) return; eDone = true; // figuur en tabellen samen: één onderdeel, figuur boven de tabellen per combinatie
-        html += '<section class="card zonesec"><h2>Belastingen per constructie-element' + (eFig && eTab ? '' : eFig ? ' – spantfiguur' : ' – tabellen') + '</h2>' + elemReport({ dirs: rDirs, cases: rCases, signs: rSigns, scen: f.scen.value, mode: f.mode.value, frame: f.frame.value, fig: eFig, tab: eTab }) + '</section>';
+      if (/^sec-elem-/.test(id)) {
+        if (eDone) return; eDone = true; // gekozen delen samen in één onderdeel, per combinatie figuur – lijnlasten – reacties
+        var eo = { dirs: rDirs, cases: rCases, signs: rSigns, scen: f.scen.value, mode: f.mode.value, frame: f.frame.value };
+        EPART.forEach(function (q) { eo[q[1]] = eOn.indexOf(q) >= 0; });
+        html += '<section class="card zonesec"><h2>Belastingen per constructie-element' + (eOn.length === EPART.length ? '' : ' – ' + eOn.map(function (q) { return q[2]; }).join(', ')) + '</h2>' + elemReport(eo) + '</section>';
         return;
       }
       if (id === 'views') { if (VIEWS.length) html += '<section class="card zonesec"><h2>Gekozen aanzichten belastingen per element</h2>' + viewsReport() + '</section>'; return; }
